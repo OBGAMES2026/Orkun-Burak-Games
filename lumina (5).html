@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUMINA — Hex Puzzle</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#060c14; --cyan:#00e5ff; --indigo:#7c6fff; --violet:#dd44ff; --text:#c8dff0; --dim:#1a3548;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);font-family:'Rajdhani',sans-serif;color:var(--text);min-height:100vh;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;position:relative;}
+body::before{content:'';position:fixed;inset:0;
+  background:radial-gradient(ellipse 60% 35% at 20% 20%,rgba(0,229,255,.05) 0%,transparent 55%),
+             radial-gradient(ellipse 50% 40% at 80% 80%,rgba(221,68,255,.06) 0%,transparent 55%);
+  pointer-events:none;}
+body::after{content:'';position:fixed;inset:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,.04) 3px,rgba(0,0,0,.04) 4px);
+  pointer-events:none;z-index:999;}
+
+.title{font-family:'Orbitron',monospace;font-size:clamp(1.4rem,3.5vw,2rem);font-weight:900;letter-spacing:.4em;
+  background:linear-gradient(110deg,var(--cyan) 0%,var(--indigo) 50%,var(--violet) 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 0 10px rgba(0,229,255,.3));margin-bottom:.15rem;}
+.tagline{font-size:.68rem;letter-spacing:.25em;color:#1e3d55;text-transform:uppercase;margin-bottom:1rem;font-weight:700;}
+
+.hud{display:flex;gap:1.6rem;align-items:flex-end;margin-bottom:.8rem;}
+.hud-block{text-align:center;}
+.hud-lbl{font-size:.6rem;letter-spacing:.2em;color:#1e3d55;text-transform:uppercase;margin-bottom:.1rem;font-weight:700;}
+.hud-val{font-family:'Orbitron',monospace;font-size:1.5rem;font-weight:700;color:var(--cyan);
+  text-shadow:0 0 14px rgba(0,229,255,.55);line-height:1;transition:all .25s;}
+
+.level-dots{display:flex;gap:4px;justify-content:center;margin-bottom:.12rem;}
+.ld{width:6px;height:6px;border-radius:50%;background:#0a1e2e;border:1px solid #152535;transition:all .35s;}
+.ld.done{background:var(--cyan);border-color:var(--cyan);box-shadow:0 0 6px var(--cyan);}
+.ld.curr{background:var(--violet);border-color:var(--violet);box-shadow:0 0 6px var(--violet);}
+
+.target-chip{display:flex;align-items:center;gap:.4rem;padding:.3rem .7rem;border-radius:3px;border:1px solid transparent;transition:all .4s;}
+.chip-hex{width:18px;height:18px;clip-path:polygon(25% 0%,75% 0%,100% 50%,75% 100%,25% 100%,0% 50%);transition:background .4s,box-shadow .4s;}
+.chip-name{font-family:'Orbitron',monospace;font-size:.75rem;letter-spacing:.12em;transition:color .4s;}
+
+#board-wrap{position:relative;}
+svg#board{display:block;overflow:visible;cursor:pointer;}
+
+/* hover preview */
+.hex-preview{filter:brightness(1.6) drop-shadow(0 0 12px rgba(255,255,255,.35)) !important;}
+/* hint pulse */
+.hex-pulse{animation:hpulse 1s ease-in-out infinite;}
+@keyframes hpulse{0%,100%{filter:brightness(1.2) drop-shadow(0 0 8px var(--cyan));}50%{filter:brightness(2.4) drop-shadow(0 0 28px var(--cyan));}}
+
+/* ── TUTORIAL ── */
+#tutorial{position:fixed;inset:0;z-index:800;pointer-events:none;
+  display:flex;align-items:flex-end;justify-content:center;padding-bottom:2rem;}
+.tut-bubble{pointer-events:all;background:rgba(6,12,20,.97);
+  border:1px solid rgba(0,229,255,.22);border-radius:8px;padding:1.2rem 1.5rem;
+  max-width:370px;width:90vw;box-shadow:0 0 40px rgba(0,229,255,.07),0 0 2px rgba(0,229,255,.18);
+  text-align:center;transform:translateY(110px);opacity:0;
+  animation:bblIn .45s .1s cubic-bezier(.34,1.56,.64,1) forwards;}
+@keyframes bblIn{to{transform:translateY(0);opacity:1;}}
+.tut-step{font-size:.6rem;letter-spacing:.25em;color:#1e3d55;text-transform:uppercase;margin-bottom:.45rem;}
+.tut-icon{font-size:1.5rem;margin-bottom:.35rem;}
+.tut-title{font-family:'Orbitron',monospace;font-size:.88rem;font-weight:700;letter-spacing:.15em;color:var(--cyan);margin-bottom:.45rem;}
+.tut-body{font-size:.84rem;line-height:1.65;color:#5a8aaa;letter-spacing:.02em;margin-bottom:.85rem;}
+.tut-body strong{color:var(--cyan);font-weight:700;}
+.tut-body .vi{color:var(--violet);}
+.tut-body .in{color:var(--indigo);}
+
+/* Progress bar in tutorial */
+.tut-progress{display:flex;gap:5px;justify-content:center;margin-bottom:.7rem;}
+.tp-dot{width:20px;height:3px;border-radius:2px;background:#0a1e2e;transition:all .3s;}
+.tp-dot.active{background:var(--cyan);box-shadow:0 0 6px var(--cyan);}
+
+.tut-btn{font-family:'Orbitron',monospace;font-size:.7rem;letter-spacing:.18em;padding:.5rem 1.4rem;
+  background:transparent;border:1px solid rgba(0,229,255,.35);color:var(--cyan);cursor:pointer;
+  border-radius:3px;transition:all .2s;text-transform:uppercase;}
+.tut-btn:hover:not(:disabled){background:rgba(0,229,255,.07);border-color:var(--cyan);box-shadow:0 0 12px rgba(0,229,255,.2);}
+.tut-btn:disabled{opacity:.35;cursor:not-allowed;}
+.tut-skip{margin-top:.5rem;display:block;font-size:.6rem;letter-spacing:.15em;color:#1e3d55;
+  cursor:pointer;text-transform:uppercase;border:none;background:none;transition:color .2s;}
+.tut-skip:hover{color:#3a6070;}
+
+/* Demo hex row inside tutorial */
+.demo-row{display:flex;gap:.35rem;align-items:center;justify-content:center;margin:.5rem 0 .7rem;}
+.demo-hex{width:22px;height:22px;clip-path:polygon(25% 0%,75% 0%,100% 50%,75% 100%,25% 100%,0% 50%);transition:all .4s;}
+.demo-arrow{color:#1e3d55;font-size:.75rem;}
+
+/* ── COLOR KEY ── */
+.color-key{display:flex;gap:1rem;margin-top:.5rem;padding:.45rem 1rem;border:1px solid #0a1e2e;border-radius:3px;background:rgba(0,0,0,.2);}
+.ck-item{display:flex;align-items:center;gap:.3rem;font-size:.68rem;letter-spacing:.07em;}
+.ck-dot{width:9px;height:9px;border-radius:50%;}
+.ck-arr{font-size:.65rem;color:#1e3d55;}
+
+.controls{display:flex;gap:.6rem;margin-top:.8rem;}
+.btn{font-family:'Orbitron',monospace;font-size:.6rem;letter-spacing:.18em;padding:.45rem 1rem;
+  background:transparent;border:1px solid #1e4a60;color:#4a8aaa;cursor:pointer;border-radius:2px;
+  text-transform:uppercase;transition:all .2s;display:inline-flex;align-items:center;gap:.3rem;font-weight:600;}
+.btn:hover{border-color:var(--cyan);color:var(--cyan);box-shadow:0 0 10px rgba(0,229,255,.15);}
+.btn:active{transform:scale(.97);}
+.btn svg{width:14px;height:14px;fill:currentColor;}
+
+/* ── WIN ── */
+#win{display:none;position:fixed;inset:0;z-index:900;background:rgba(6,12,20,.93);
+  flex-direction:column;align-items:center;justify-content:center;gap:1rem;backdrop-filter:blur(6px);}
+#win.show{display:flex;animation:fadeIn .4s ease;}
+@keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+.win-h{font-family:'Orbitron',monospace;font-size:clamp(2rem,6vw,3.2rem);font-weight:900;letter-spacing:.2em;
+  background:linear-gradient(110deg,var(--cyan),var(--violet));-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  animation:wglow 2s ease alternate infinite;}
+@keyframes wglow{from{filter:drop-shadow(0 0 12px rgba(0,229,255,.5));}to{filter:drop-shadow(0 0 28px rgba(221,68,255,.6));}}
+.win-sub{font-size:1rem;letter-spacing:.15em;color:#4a8aaa;}
+.win-stars{font-size:1.6rem;letter-spacing:.1em;}
+.win-par{font-family:'Orbitron',monospace;font-size:.75rem;color:var(--cyan);letter-spacing:.12em;}
+.win-btns{display:flex;gap:.7rem;margin-top:.3rem;}
+
+.spark{position:fixed;border-radius:50%;pointer-events:none;z-index:950;animation:spark .85s ease-out forwards;}
+@keyframes spark{from{opacity:1;transform:translate(0,0) scale(1.2);}to{opacity:0;transform:translate(var(--tx),var(--ty)) scale(0);}}
+</style>
+</head>
+<body>
+
+<div id="tutorial"></div>
+<div id="win">
+  <div class="win-h" id="win-title">SOLVED!</div>
+  <div class="win-sub" id="win-sub"></div>
+  <div class="win-stars" id="win-stars"></div>
+  <div class="win-par" id="win-par"></div>
+  <div class="win-btns">
+    <button class="btn" onclick="nextLevel()" onmouseenter="playSound('button')" style="color:var(--cyan);border-color:rgba(0,229,255,.4)">NEXT ›</button>
+    <button class="btn" onclick="resetLevel()" onmouseenter="playSound('button')">RETRY</button>
+  </div>
+</div>
+
+<div class="title">LUMINA</div>
+<div class="tagline">Hexagonal Light Cascade Puzzle</div>
+
+<div class="hud">
+  <div class="hud-block">
+    <div class="hud-lbl">Level</div>
+    <div class="hud-val" id="hd-lv">1</div>
+  </div>
+  <div class="hud-block">
+    <div class="level-dots" id="lv-dots"></div>
+    <div class="hud-lbl">İlerleme</div>
+  </div>
+  <div class="hud-block">
+    <div class="hud-lbl">Hamle</div>
+    <div class="hud-val" id="hd-mv">0</div>
+  </div>
+  <div class="hud-block">
+    <div class="hud-lbl">Coins</div>
+    <div class="hud-val" id="hd-coins">0</div>
+  </div>
+  <div class="hud-block">
+    <div class="hud-lbl">Hedef renk</div>
+    <div class="target-chip" id="tgt-chip">
+      <div class="chip-hex" id="chip-hex"></div>
+      <span class="chip-name" id="chip-name"></span>
+    </div>
+  </div>
+</div>
+
+<div id="board-wrap">
+  <svg id="board"></svg>
+</div>
+
+<div class="color-key">
+  <div class="ck-item"><div class="ck-dot" style="background:var(--cyan);box-shadow:0 0 5px var(--cyan)"></div><span style="color:var(--cyan)">CYAN</span></div>
+  <div class="ck-arr">→</div>
+  <div class="ck-item"><div class="ck-dot" style="background:var(--indigo);box-shadow:0 0 5px var(--indigo)"></div><span style="color:var(--indigo)">INDIGO</span></div>
+  <div class="ck-arr">→</div>
+  <div class="ck-item"><div class="ck-dot" style="background:var(--violet);box-shadow:0 0 5px var(--violet)"></div><span style="color:var(--violet)">VIOLET</span></div>
+  <div class="ck-arr">→</div>
+  <div class="ck-item"><div class="ck-dot" style="background:var(--cyan);box-shadow:0 0 5px var(--cyan)"></div><span style="color:var(--cyan)">CYAN…</span></div>
+</div>
+
+<div class="controls">
+  <button class="btn" onclick="resetLevel()" onmouseenter="playSound('button')">↺ SIFIRLA</button>
+  <button class="btn" onclick="onHintButtonClick()" onmouseenter="playSound('button')">
+    <svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg"><path d="M346.4 346.5c5.3 8.4 10.1 17.2 14.3 26.3l24.8 53.6c3.9 8.4 2.7 18.3-3.2 25.6s-15.3 10-24.1 7.1l-55.6-18.5c-11.4-3.8-23.4-6-35.5-6.5V472c0 13.3-10.7 24-24 24h-32c-13.3 0-24-10.7-24-24v-37.9c-12.1.5-24.1 2.7-35.5 6.5l-55.6 18.5c-8.8 2.9-18.8.4-24.8-6.9s-7.1-17.2-3.2-25.6l24.8-53.6c4.2-9.1 9-17.9 14.3-26.3C63.2 305.6 32 258.9 32 205.3c0-77.2 54.6-141.9 127.3-157.3 8.6-34.1 39.2-59.7 75.7-59.7s67.1 25.6 75.7 59.7C383.4 63.4 438 128.1 438 205.3c0 53.6-31.2 100.3-76.6 122.2zM297.2 344.5c11.7-3.6 22.9-8.4 33.4-14.4 42.2-23.9 70.6-68.8 70.6-119.8 0-75.7-61.4-137.1-137.1-137.1s-137.1 61.4-137.1 137.1c0 51 28.4 95.9 70.6 119.8 10.5 6 21.7 10.8 33.4 14.4 11 3.4 21.4 8.3 30.9 14.5 9.5-6.2 19.9-11.1 30.9-14.5h4.4z"/></svg>
+    İPUCU (30)
+  </button>
+  <button class="btn" onclick="launchTutorial()" onmouseenter="playSound('button')">? NASIL OYNANIR</button>
+</div>
+
+<script>
+// ═══════════════════════════════════════
+// CONFIG
+// ═══════════════════════════════════════
+const COLORS=[
+  {fill:'#00e5ff',glow:'rgba(0,229,255,.6)',   name:'CYAN'  },
+  {fill:'#7c6fff',glow:'rgba(124,111,255,.6)', name:'INDIGO'},
+  {fill:'#dd44ff',glow:'rgba(221,68,255,.6)',  name:'VIOLET'},
+];
+const N=COLORS.length;
+function getLevelConfig(level){
+  if(level < 5){
+    return { radius:1, scramble:2 + level*2, par:5 + level*2 };
+  } else if(level < 15){
+    return { radius:2, scramble:6 + level*2, par:15 + level*3 };
+  } else if(level < 40){
+    return { radius:2, scramble:12 + level*2, par:30 + level*3 };
+  } else{
+    return { radius:3, scramble:20 + level*2, par:60 + level*4 };
+  }
+}
+const DIRS=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
+const HS=46;
+
+// ═══════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════
+let lv=0,moves=0,board=[],target=[],locked=false,rng=1;
+let coins=0;
+let tutState=null;
+
+// ═══════════════════════════════════════
+// SOUND EFFECTS
+// ═══════════════════════════════════════
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function playSound(type) {
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  
+  switch(type) {
+    case 'click': // Hex tıklama sesi - yumuşak, kristal gibi
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(800, now);
+      osc.frequency.exponentialRampToValueAtTime(600, now + 0.1);
+      gain.gain.setValueAtTime(0.15, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+      osc.start(now);
+      osc.stop(now + 0.15);
+      break;
+      
+    case 'cascade': // Renk değişim efekti - şelale etkisi
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(400, now);
+      osc.frequency.exponentialRampToValueAtTime(800, now + 0.2);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+      osc.start(now);
+      osc.stop(now + 0.25);
+      break;
+      
+    case 'solve': // Bulmaca çözüldü - zafer sesi
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(523.25, now); // C5
+      osc.frequency.setValueAtTime(659.25, now + 0.1); // E5
+      osc.frequency.setValueAtTime(783.99, now + 0.2); // G5
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+      osc.start(now);
+      osc.stop(now + 0.5);
+      break;
+      
+    case 'hint': // İpucu - ışık sesi
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1200, now);
+      osc.frequency.exponentialRampToValueAtTime(1600, now + 0.15);
+      osc.frequency.exponentialRampToValueAtTime(1200, now + 0.3);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+      osc.start(now);
+      osc.stop(now + 0.3);
+      break;
+      
+    case 'coin': // Coin kazanma - parlak ding sesi
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1047, now); // C6
+      osc.frequency.setValueAtTime(1319, now + 0.05); // E6
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+      osc.start(now);
+      osc.stop(now + 0.3);
+      break;
+      
+    case 'button': // Buton hover - minimal feedback
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(600, now);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+      osc.start(now);
+      osc.stop(now + 0.08);
+      break;
+  }
+}
+
+function seedRng(s){rng=s>>>0||1;}
+function rand(){rng^=rng<<13;rng^=rng>>17;rng^=rng<<5;return(rng>>>0)/0x100000000;}
+
+// ═══════════════════════════════════════
+// HEX MATH
+// ═══════════════════════════════════════
+function axialToXY(q,r){return{x:HS*1.5*q,y:HS*(Math.sqrt(3)/2*q+Math.sqrt(3)*r)};}
+function hexCorners(cx,cy,size){
+  return Array.from({length:6},(_,i)=>{
+    const a=Math.PI/3*i;
+    return`${(cx+size*Math.cos(a)).toFixed(2)},${(cy+size*Math.sin(a)).toFixed(2)}`;
+  }).join(' ');
+}
+function makeGrid(radius){
+  const c=[];
+  for(let q=-radius;q<=radius;q++)
+    for(let r=-radius;r<=radius;r++)
+      if(Math.abs(q+r)<=radius){
+        const{x,y}=axialToXY(q,r);
+        c.push({q,r,x,y,color:0,id:`${q}_${r}`});
+      }
+  return c;
+}
+function getNeighbors(q,r){return DIRS.map(([dq,dr])=>board.find(h=>h.q===q+dq&&h.r===r+dr)).filter(Boolean);}
+
+// ═══════════════════════════════════════
+// CORE LOGIC
+// ═══════════════════════════════════════
+function applyMove(hex,count=false){
+  const aff=[hex,...getNeighbors(hex.q,hex.r)];
+  aff.forEach(h=>h.color=(h.color+1)%N);
+  if(count){moves++;animateMoves();}
+  return aff;
+}
+function isSolved(){return board.every((h,i)=>h.color===target[i].color);}
+
+// ═══════════════════════════════════════
+// LEVEL
+// ═══════════════════════════════════════
+function initLevel(lvIdx){
+  lv=lvIdx; moves=0; locked=false;
+  localStorage.setItem("lumina_level", lv);
+  document.getElementById('win').classList.remove('show');
+  const cfg=getLevelConfig(lv);
+  seedRng(lv*131+97);
+  board=makeGrid(cfg.radius);
+  const tgtColor=Math.floor(rand()*N);
+  board.forEach(h=>h.color=tgtColor);
+  target=board.map(h=>({q:h.q,r:h.r,color:h.color}));
+  for(let i=0;i<cfg.scramble;i++) applyMove(board[Math.floor(rand()*board.length)],false);
+  buildSVG(cfg.radius);
+  renderColors();
+  updateHUD();
+}
+function resetLevel(){document.getElementById('tutorial').innerHTML='';tutState=null;initLevel(lv);}
+function nextLevel(){document.getElementById('tutorial').innerHTML='';tutState=null;initLevel(lv+1);}
+
+// ═══════════════════════════════════════
+// SVG
+// ═══════════════════════════════════════
+const NS2='http://www.w3.org/2000/svg';
+function ns(t){return document.createElementNS(NS2,t);}
+
+function buildSVG(radius){
+  const W=radius===1?260:400,H=radius===1?245:380;
+  const svg=document.getElementById('board');
+  svg.setAttribute('width',W);svg.setAttribute('height',H);
+  svg.setAttribute('viewBox',`${-W/2} ${-H/2} ${W} ${H}`);
+  svg.innerHTML='';
+  const defs=ns('defs');
+  COLORS.forEach((c,i)=>{
+    const f=ns('filter');f.setAttribute('id',`gf${i}`);
+    f.setAttribute('x','-80%');f.setAttribute('y','-80%');
+    f.setAttribute('width','260%');f.setAttribute('height','260%');
+    const b=ns('feGaussianBlur');b.setAttribute('in','SourceGraphic');b.setAttribute('stdDeviation','5');b.setAttribute('result','bl');
+    const m=ns('feMerge');
+    ['bl','SourceGraphic'].forEach(r=>{const mn=ns('feMergeNode');mn.setAttribute('in',r);m.appendChild(mn);});
+    f.appendChild(b);f.appendChild(m);defs.appendChild(f);
+  });
+  svg.appendChild(defs);
+  board.forEach(h=>{
+    const g=ns('g');g.setAttribute('id','g_'+h.id);
+    const gl=ns('polygon');gl.setAttribute('id','gl_'+h.id);
+    gl.setAttribute('points',hexCorners(h.x,h.y,HS*.78));gl.setAttribute('opacity','0.4');
+    const body=ns('polygon');body.setAttribute('id','bdy_'+h.id);
+    body.setAttribute('points',hexCorners(h.x,h.y,HS*.82));
+    body.setAttribute('stroke-width','1.5');body.setAttribute('stroke-linejoin','round');
+    const sh=ns('polygon');
+    sh.setAttribute('points',hexCorners(h.x-1,h.y-1.5,HS*.5));
+    sh.setAttribute('fill','white');sh.setAttribute('opacity','0.06');sh.style.pointerEvents='none';
+    const hit=ns('polygon');
+    hit.setAttribute('points',hexCorners(h.x,h.y,HS));
+    hit.setAttribute('fill','transparent');
+    hit.addEventListener('pointerenter',()=>onHover(h,true));
+    hit.addEventListener('pointerleave',()=>onHover(h,false));
+    hit.addEventListener('click',()=>handleClick(h));
+    [gl,body,sh,hit].forEach(el=>g.appendChild(el));
+    svg.appendChild(g);
+  });
+}
+
+function renderColors(){
+  board.forEach(h=>{
+    const c=COLORS[h.color];
+    const gl=document.getElementById('gl_'+h.id);
+    const body=document.getElementById('bdy_'+h.id);
+    if(!gl||!body)return;
+    gl.setAttribute('fill',c.fill);gl.setAttribute('filter',`url(#gf${h.color})`);
+    body.setAttribute('fill',c.fill);body.setAttribute('stroke',c.fill);
+  });
+}
+
+// ═══════════════════════════════════════
+// HOVER PREVIEW
+// ═══════════════════════════════════════
+function onHover(hex,on){
+  if(locked)return;
+  [hex,...getNeighbors(hex.q,hex.r)].forEach(h=>{
+    const g=document.getElementById('g_'+h.id);
+    if(!g)return;
+    on?g.classList.add('hex-preview'):g.classList.remove('hex-preview');
+  });
+}
+
+// ═══════════════════════════════════════
+// CLICK
+// ═══════════════════════════════════════
+function handleClick(hex){
+  if(locked)return;
+  if(tutState&&tutState.onHexClick){tutState.onHexClick(hex);return;}
+  commitMove(hex);
+}
+
+function commitMove(hex){
+  if(locked)return;
+  playSound('click');
+  const aff=applyMove(hex,true);
+  aff.forEach((h,i)=>{
+    const g=document.getElementById('g_'+h.id);
+    if(!g)return;
+    setTimeout(()=>{
+      g.style.filter='brightness(2.5)';
+      playSound('cascade');
+      setTimeout(()=>{g.style.filter='';},200);
+    },i*40);
+  });
+  setTimeout(()=>{
+    renderColors();
+    if(isSolved()){locked=true;setTimeout(showWin,500);}
+  },aff.length*40+60);
+}
+
+// ═══════════════════════════════════════
+// HUD
+// ═══════════════════════════════════════
+function updateHUD(){
+  document.getElementById('hd-lv').textContent=lv+1;
+  document.getElementById('hd-mv').textContent=moves;
+  const dots=document.getElementById('lv-dots');dots.innerHTML='';
+  for(let i=Math.max(0,lv-2);i<=lv+2;i++){const d=document.createElement('div');d.className='ld'+(i<lv?' done':i===lv?' curr':'');dots.appendChild(d);}
+  const tc=Math.floor(rand()*N);seedRng(lv*131+97);const realTc=Math.floor(rand()*N);const c=COLORS[realTc];
+  const chip=document.getElementById('chip-hex');chip.style.background=c.fill;chip.style.boxShadow=`0 0 8px ${c.fill}`;
+  const cn=document.getElementById('chip-name');cn.textContent=c.name;cn.style.color=c.fill;
+  document.getElementById('tgt-chip').style.borderColor=`${c.fill}33`;
+  updateCoinsDisplay();
+}
+function updateCoinsDisplay(){
+  const el=document.getElementById('hd-coins');
+  if(el) el.textContent=coins;
+}
+function animateMoves(){
+  const el=document.getElementById('hd-mv');el.textContent=moves;
+  el.style.transform='scale(1.4)';el.style.color='#fff';
+  setTimeout(()=>{el.style.transition='all .3s';el.style.transform='';el.style.color='';},130);
+}
+
+// ═══════════════════════════════════════
+// HINT
+// ═══════════════════════════════════════
+function onHintButtonClick(){
+  if(coins >= 30){
+    coins -= 30;
+    localStorage.setItem("lumina_coins", coins);
+    updateCoinsDisplay();
+    playSound('hint');
+    showHint();
+  }
+}
+
+function showHint(){
+  const snap=board.map(h=>h.color);
+  let best=null,bestS=Infinity;
+  board.forEach(hex=>{
+    const aff=[hex,...getNeighbors(hex.q,hex.r)];
+    aff.forEach(h=>h.color=(h.color+1)%N);
+    const s=board.reduce((a,h,i)=>a+(h.color!==target[i].color?1:0),0);
+    aff.forEach(h=>h.color=(h.color+N-1)%N);
+    if(s<bestS){bestS=s;best=hex;}
+  });
+  board.forEach((h,i)=>h.color=snap[i]);
+  if(best){const g=document.getElementById('g_'+best.id);if(g){g.classList.add('hex-pulse');setTimeout(()=>g.classList.remove('hex-pulse'),2500);}}
+}
+
+// ═══════════════════════════════════════
+// WIN
+// ═══════════════════════════════════════
+function showWin(){
+  playSound('solve');
+  setTimeout(() => playSound('coin'), 400);
+  spawnParticles();
+  const par=getLevelConfig(lv).par,stars=moves<=par?3:moves<=Math.floor(par*1.6)?2:1;
+  const coinReward=stars===3?20:stars===2?10:5;
+  coins+=coinReward;
+  localStorage.setItem("lumina_coins", coins);
+  updateCoinsDisplay();
+  const titles=['SOLVED!','PARLAK!','MÜKEMMEL!','MUHTEŞEM!','IŞILTILI!'];
+  document.getElementById('win-title').textContent=titles[Math.min(lv,titles.length-1)];
+  document.getElementById('win-sub').textContent=`Level ${lv+1} — ${moves} hamle`;
+  document.getElementById('win-stars').textContent='★'.repeat(stars)+'☆'.repeat(3-stars);
+  
+  let parText = `<div style="font-size:.65rem;line-height:1.6;color:#5a8aaa;">`;
+  parText += `★★★ ${par} hamle veya daha az → +20 coins<br>`;
+  parText += `★★☆ ${par+1}-${Math.floor(par*1.6)} hamle → +10 coins<br>`;
+  parText += `★☆☆ ${Math.floor(par*1.6)+1}+ hamle → +5 coins`;
+  parText += `</div>`;
+  parText += `<div style="margin-top:.6rem;font-size:.75rem;color:var(--cyan);">Kazanılan: +${coinReward} coins</div>`;
+  
+  document.getElementById('win-par').innerHTML=parText;
+  document.getElementById('win').classList.add('show');
+}
+function spawnParticles(){
+  for(let i=0;i<60;i++){
+    const p=document.createElement('div');p.className='spark';
+    const c=COLORS[i%N],sz=3+Math.random()*6;
+    Object.assign(p.style,{width:sz+'px',height:sz+'px',background:c.fill,boxShadow:`0 0 6px ${c.fill}`,
+      left:(20+Math.random()*60)+'vw',top:(20+Math.random()*60)+'vh',
+      animationDuration:(.5+Math.random()*.8)+'s',animationDelay:(Math.random()*.35)+'s'});
+    p.style.setProperty('--tx',(Math.random()*340-170)+'px');
+    p.style.setProperty('--ty',(Math.random()*340-170)+'px');
+    document.body.appendChild(p);setTimeout(()=>p.remove(),1600);
+  }
+}
+
+// ═══════════════════════════════════════
+// TUTORIAL
+// ═══════════════════════════════════════
+function launchTutorial(){
+  initLevel(0);
+  runTut(0);
+}
+
+const TUT=[
+  {
+    step:'ADIM 1 / 5', icon:'🔷', title:'HOŞ GELDİN!',
+    body:`<strong>LUMINA</strong>, glowing hexagon panelleriyle dolu bir bulmaca oyunudur.<br><br>
+          Ekrandaki altıgenler üç renk arasında geçiş yapar:<br>
+          <strong>CYAN</strong> → <strong class="in">INDIGO</strong> → <strong class="vi">VIOLET</strong> → <strong>CYAN</strong>...`,
+    btn:'DEVAM →', waitClick:false,
+  },
+  {
+    step:'ADIM 2 / 5', icon:'👆', title:'TIKLAMA MEKANİĞİ',
+    body:`Bir hexagona tıkladığında,<br>
+          <strong>o hex + etrafındaki 6 komşusu</strong><br>
+          hep birlikte bir sonraki renge atlar.<br><br>
+          <em>Fareyi hexagonların üzerine götür — hangileri parlıyorsa onlar etkilenecek!</em>`,
+    btn:'DENE: HERHANGİ BİR HEXAGONA TIKLA', waitClick:true,
+  },
+  {
+    step:'ADIM 3 / 5', icon:'✨', title:'GÖRDÜNMü?',
+    body:`Seçtiğin hex ve çevresi birlikte renk değiştirdi!<br><br>
+          Bu cascade (şelale) etkisi her tıklamada gerçekleşir.<br>
+          Bir hamle bazen işleri iyileştirir, bazen karıştırır — <strong>strateji önemli!</strong>`,
+    btn:'DEVAM →', waitClick:false,
+  },
+  {
+    step:'ADIM 4 / 5', icon:'🎯', title:'AMAÇ NEDİR?',
+    body:`Sağ üstteki <strong>Hedef Renk</strong>'e bak.<br><br>
+          Tüm hexagonları o renge eşitlersen bulmacayı çözdün!<br><br>
+          <strong>✦ İpucu</strong> butonu en mantıklı hamleyi parlattır.<br>
+          <strong>↺ Sıfırla</strong> başa alır. <strong>Hamle sayısı</strong> yıldız belirler.`,
+    btn:'DEVAM →', waitClick:false,
+  },
+  {
+    step:'ADIM 5 / 5', icon:'🚀', title:'HAZIR MISIN?',
+    body:`İlk level çok kolay — sadece 7 hexagon, 2 hamle karışmış.<br><br>
+          Bu küçük bulmacayı çözerek mekanik sezgini test et.<br>
+          Sonra ızgara büyür, karmaşıklık artar!`,
+    btn:'🚀 OYNAMAYA BAŞLA!', waitClick:false, isLast:true,
+  },
+];
+
+function runTut(idx){
+  const tut=document.getElementById('tutorial');
+  tut.innerHTML='';
+  tut.style.pointerEvents='none';
+  const step=TUT[idx];
+  tutState=null;
+
+  const bubble=document.createElement('div');
+  bubble.className='tut-bubble';
+
+  // Progress dots
+  const prog=document.createElement('div');prog.className='tut-progress';
+  TUT.forEach((_,i)=>{const d=document.createElement('div');d.className='tp-dot'+(i<=idx?' active':'');prog.appendChild(d);});
+
+  bubble.innerHTML=`
+    <div class="tut-step">${step.step}</div>
+    <div class="tut-icon">${step.icon}</div>
+    <div class="tut-title">${step.title}</div>
+    <div class="tut-body">${step.body}</div>
+    <button class="tut-btn" id="tut-btn"${step.waitClick?' disabled':''} style="${step.waitClick?'opacity:.38;cursor:not-allowed':''}">
+      ${step.btn}
+    </button>
+    <button class="tut-skip" id="tut-skip">Atla — oyuna geç →</button>
+  `;
+  bubble.insertBefore(prog, bubble.firstChild);
+  tut.appendChild(bubble);
+
+  const btn=document.getElementById('tut-btn');
+  const skip=document.getElementById('tut-skip');
+
+  skip.addEventListener('click', closeTut);
+
+  if(step.waitClick){
+    // Let board clicks through
+    tut.style.pointerEvents='none';
+    tutState={
+      onHexClick:(hex)=>{
+        commitMove(hex);
+        tutState=null;
+        // Unlock btn
+        btn.disabled=false;btn.style.opacity='';btn.style.cursor='';
+        btn.textContent='GÖRDÜM — DEVAM →';
+        btn.addEventListener('click',()=>runTut(idx+1));
+      }
+    };
+  } else if(step.isLast){
+    btn.addEventListener('click', closeTut);
+  } else {
+    btn.addEventListener('click',()=>runTut(idx+1));
+  }
+}
+
+function closeTut(){
+  document.getElementById('tutorial').innerHTML='';
+  tutState=null;
+  resetLevel();
+}
+
+// ═══════════════════════════════════════
+// BOOT — show tutorial immediately
+// ═══════════════════════════════════════
+lv = parseInt(localStorage.getItem("lumina_level") || 0);
+coins = parseInt(localStorage.getItem("lumina_coins") || 0);
+initLevel(lv);
+if(lv === 0){
+  runTut(0);
+}
+</script>
+</body>
+</html>
